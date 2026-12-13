@@ -1,1 +1,5 @@
 *.exe
+*.o
+*.obj
+output/
+.vs/

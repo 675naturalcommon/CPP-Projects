@@ -1,0 +1,67 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build test_step1",
+            "type": "shell",
+            "command": "D:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++11", "-pedantic", "-Wshadow", "-Wall", "-Wextra", "-O2",
+                "-Iinclude", "tests/test_step1.cpp", "-o", "build/test_step1.exe"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": "build",
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "build test_step2",
+            "type": "shell",
+            "command": "D:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++11", "-pedantic", "-Wshadow", "-Wall", "-Wextra", "-O2",
+                "-Iinclude", "tests/test_step2.cpp", "-o", "build/test_step2.exe"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": "build",
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "build test_step3",
+            "type": "shell",
+            "command": "D:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++11", "-pedantic", "-Wshadow", "-Wall", "-Wextra", "-O2",
+                "-Iinclude", "tests/test_step3.cpp", "-o", "build/test_step3.exe"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "build all tests",
+            "type": "shell",
+            "command": "D:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++11", "-pedantic", "-Wshadow", "-Wall", "-Wextra", "-O2",
+                "-Iinclude",
+                "tests/test_step1.cpp", "-o", "build/test_step1.exe",
+                "tests/test_step2.cpp", "-o", "build/test_step2.exe",
+                "tests/test_step3.cpp", "-o", "build/test_step3.exe"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": "build",
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "build test_step3 (debug, -O0 -g)",
+            "type": "shell",
+            "command": "D:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++11", "-pedantic", "-Wshadow", "-Wall", "-Wextra",
+                "-g", "-O0", "-Iinclude", "tests/test_step3.cpp", "-o", "build/test_step3.exe"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": ["$gcc"]
+        }
+    ]
+}

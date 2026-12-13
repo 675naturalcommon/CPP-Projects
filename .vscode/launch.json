@@ -8,8 +8,8 @@
       "args": [],
       "stopAtEntry": false,
       "externalConsole": true,
-      "cwd": "d:/Code/C++",
-      "program": "d:/Code/C++/build/Debug/outDebug",
+      "cwd": "d:/Code/C++/test/test1",
+      "program": "d:/Code/C++/test/test1/build/Debug/outDebug",
       "MIMode": "gdb",
       "miDebuggerPath": "gdb",
       "setupCommands": [
