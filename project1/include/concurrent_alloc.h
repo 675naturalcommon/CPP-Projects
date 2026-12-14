@@ -19,37 +19,44 @@
 #include "size_class.h"
 #include "thread_cache.h"
 
-namespace mp {
+namespace mp
+{
 
-inline void* ConcurrentAlloc(std::size_t size) {
-    if (size == 0) {
-        size = 1;                    // 0 字节按最小对象处理
+inline void *ConcurrentAlloc(std::size_t size)
+{
+    if (size == 0)
+    {
+        size = 1; // 0 字节按最小对象处理
     }
 
-    if (size > MAX_BYTES) {
+    if (size > MAX_BYTES)
+    {
         // 大对象：直接走页缓存。pages > NPAGES 时 PageCache 会直接问 OS 要。
         const std::size_t pages = (size + PAGE_SIZE - 1) / PAGE_SIZE;
-        Span* span = PageCache::GetInstance().NewSpan(pages);
-        span->_objSize = size;       // 记录原始大小，便于诊断/校验
+        Span *span = PageCache::GetInstance().NewSpan(pages);
+        span->_objSize = size; // 记录原始大小，便于诊断/校验
         return span->PageStart();
     }
 
     return ThreadCache::Current().Allocate(SizeClass::RoundUp(size));
 }
 
-inline void ConcurrentFree(void* ptr, std::size_t size) {
-    if (ptr == nullptr) {
+inline void ConcurrentFree(void *ptr, std::size_t size)
+{
+    if (ptr == nullptr)
+    {
         return;
     }
-    if (size == 0) {
+    if (size == 0)
+    {
         size = 1;
     }
 
-    if (size > MAX_BYTES) {
+    if (size > MAX_BYTES)
+    {
         // 大对象：由对象所在页反查 Span，整块还给 PageCache。
-        const PageID id = static_cast<PageID>(
-            reinterpret_cast<std::uintptr_t>(ptr) >> PAGE_SHIFT);
-        Span* span = PageCache::GetInstance().Lookup(id);
+        const PageID id = static_cast<PageID>(reinterpret_cast<std::uintptr_t>(ptr) >> PAGE_SHIFT);
+        Span *span = PageCache::GetInstance().Lookup(id);
         assert(span != nullptr);
         assert(span->_isUse);
         PageCache::GetInstance().ReleaseSpanToPageCache(span);

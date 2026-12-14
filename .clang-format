@@ -1,0 +1,57 @@
+# clang-format 配置 —— 对本目录及所有子目录下的 .c/.cpp/.h 生效
+# VS Code 的 C/C++ 扩展在"保存时格式化"或 Shift+Alt+F 时会自动读取本文件
+# 文档：https://clang.llvm.org/docs/ClangFormatStyleOptions.html
+
+# 以 LLVM 风格为基础（缩进、空行、对齐等默认规则都来自它），下面只覆盖想改的项
+BasedOnStyle: LLVM
+
+# 缩进宽度 4 个空格（LLVM 默认是 2）
+IndentWidth: 4
+
+# 连续对齐时用的空格数（与 IndentWidth 保持一致）
+ContinuationIndentWidth: 4
+
+# 使用空格而不是 Tab
+UseTab: Never
+
+# 单行最长 100 列，超出自动换行（LLVM 默认 80，对宽屏偏窄）
+ColumnLimit: 100
+
+# 大括号独占一行（Allman 风格，教材里常见的写法）；LLVM 默认是 Attach（跟在语句后面）
+BreakBeforeBraces: Allman
+
+# 指针/引用符号靠近变量名：int *p 而不是 int* p（LLVM 默认右对齐）
+PointerAlignment: Right
+
+# 允许短小的函数（如空的构造函数）写在一行
+AllowShortFunctionsOnASingleLine: Empty
+
+# 允许短的 if/for/while 循环体保持在一行（不加花括号的情况）
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: false
+
+# 函数参数过多时按参数逐个换行对齐
+AlignAfterOpenBracket: Align
+
+# 尾部注释的对齐方式：不强制对齐
+AlignTrailingComments: true
+
+# 排序 #include：先系统头文件 <>，再本地头文件 ""，各自按字母序
+SortIncludes: true
+IncludeBlocks: Regroup
+IncludeCategories:
+  # 匹配 <...> 标准库和系统头文件 -> 第 1 组
+  - Regex: '^<[a-zA-Z_]+>$'
+    Priority: 1
+  # 其余用引号括起来的本地头文件 -> 第 2 组
+  - Regex: '^"'
+    Priority: 2
+
+# 命名空间内的内容不额外缩进（std:: 之类的常见写法）
+NamespaceIndentation: None
+
+# 访问修饰符（public/private/protected）顶格，不缩进
+AccessModifierOffset: -4
+
+# 保留宏定义中的反斜杠换行
+Cpp11BracedListStyle: true

@@ -2,12 +2,10 @@
     "files.associations": {
         "*.h": "cpp"
     },
-    "c-cpp-compile-run.c-compiler": "D:/msys64/ucrt64/bin/gcc.exe",
-    "c-cpp-compile-run.cpp-compiler": "D:/msys64/ucrt64/bin/g++.exe",
-    "c-cpp-compile-run.debugger-path": "D:/msys64/ucrt64/bin/gdb.exe",
-    "c-cpp-compile-run.additional-include-paths": [
-        "${workspaceFolder}/include",
-        "${workspaceFolder}/../project1/include"
-    ],
+    "c-cpp-compile-run.c-compiler": "gcc",
+    "c-cpp-compile-run.cpp-compiler": "g++",
+    "c-cpp-compile-run.c-flags": "-Wall -Wextra -g3 -std=c11",
+    "c-cpp-compile-run.cpp-flags": "-Wall -Wextra -g3 -std=c++11 -ID:/Code/C++/project/include -ID:/Code/C++/project1/include",
+    "c-cpp-compile-run.debugger-path": "gdb",
     "c-cpp-compile-run.output-location": "output"
 }

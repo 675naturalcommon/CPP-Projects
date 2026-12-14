@@ -15,51 +15,71 @@
 
 #include "common.h"
 
-namespace mp {
+namespace mp
+{
 
-struct FreeList {
+struct FreeList
+{
     FreeList() : _head(nullptr), _size(0), _maxSize(1) {}
 
     // 取空闲块内藏的 next 指针（引用，可读可写）
-    static void*& Next(void* obj) {
-        return *static_cast<void**>(obj);
+    static void *&Next(void *obj)
+    {
+        return *static_cast<void **>(obj);
     }
 
-    bool Empty() const { return _head == nullptr; }
-    std::size_t Size() const { return _size; }
-    std::size_t MaxSize() const { return _maxSize; }
+    bool Empty() const
+    {
+        return _head == nullptr;
+    }
+    std::size_t Size() const
+    {
+        return _size;
+    }
+    std::size_t MaxSize() const
+    {
+        return _maxSize;
+    }
 
     // 慢启动：1 -> 2 -> 3 -> 4 -> 6 -> 9 ...（1.5 倍增长，由调用方封顶）
-    void GrowMaxSize() {
+    void GrowMaxSize()
+    {
         _maxSize += _maxSize >> 1;
         if (_maxSize < 2) _maxSize = 2;
     }
 
-    void SetMaxSize(std::size_t n) { _maxSize = (n == 0) ? 1 : n; }
+    void SetMaxSize(std::size_t n)
+    {
+        _maxSize = (n == 0) ? 1 : n;
+    }
 
     // 清空链表：丢弃所有对象（仅重置元数据，不释放对象内存）。
     // 供 Span 回收复用时重置 _freeList 使用。
-    void Reset() {
+    void Reset()
+    {
         _head = nullptr;
         _size = 0;
     }
 
-    void Push(void* obj) {
+    void Push(void *obj)
+    {
         Next(obj) = _head;
         _head = obj;
         ++_size;
     }
 
-    void* Pop() {
+    void *Pop()
+    {
         if (_head == nullptr) return nullptr;
-        void* obj = _head;
+        void *obj = _head;
         _head = Next(obj);
         --_size;
         return obj;
     }
 
     // 头插一段已经串好的区间 [start..end]，共 n 个；O(1)
-    void PushRange(void* start, void* end, std::size_t n) {
+    void PushRange(void *start, void *end, std::size_t n)
+    {
         if (n == 0) return;
         Next(end) = _head;
         _head = start;
@@ -67,8 +87,10 @@ struct FreeList {
     }
 
     // 从头部摘最多 n 个，通过 start/end 返回这段的首尾，返回实际个数
-    std::size_t PopRange(void*& start, void*& end, std::size_t n) {
-        if (n == 0 || _head == nullptr) {
+    std::size_t PopRange(void *&start, void *&end, std::size_t n)
+    {
+        if (n == 0 || _head == nullptr)
+        {
             start = nullptr;
             end = nullptr;
             return 0;
@@ -76,7 +98,8 @@ struct FreeList {
         start = _head;
         end = start;
         std::size_t count = 1;
-        while (count < n && Next(end) != nullptr) {
+        while (count < n && Next(end) != nullptr)
+        {
             end = Next(end);
             ++count;
         }
@@ -87,9 +110,9 @@ struct FreeList {
     }
 
 private:
-    void* _head;            // 链表头
-    std::size_t _size;      // 当前挂载对象数
-    std::size_t _maxSize;   // 慢启动阈值
+    void *_head;          // 链表头
+    std::size_t _size;    // 当前挂载对象数
+    std::size_t _maxSize; // 慢启动阈值
 };
 
 } // namespace mp

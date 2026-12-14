@@ -1,28 +1,34 @@
 {
+    "version": "2.0.0",
     "tasks": [
         {
-            "type": "cppbuild",
-            "label": "C/C++: g++.exe 生成活动文件",
-            "command": "D:\\msys64\\ucrt64\\bin\\g++.exe",
+            "label": "build test_step3 (project1)",
+            "type": "shell",
+            "command": "D:/msys64/ucrt64/bin/g++.exe",
             "args": [
-                "-fdiagnostics-color=always",
-                "-g",
-                "${file}",
-                "-o",
-                "${fileDirname}\\${fileBasenameNoExtension}.exe"
+                "-std=c++11", "-pedantic", "-Wshadow", "-Wall", "-Wextra", "-O2",
+                "-I", "D:/Code/C++/project1/include",
+                "D:/Code/C++/project1/tests/test_step3.cpp",
+                "-o", "D:/Code/C++/project1/build/test_step3.exe"
             ],
-            "options": {
-                "cwd": "${fileDirname}"
-            },
-            "problemMatcher": [
-                "$gcc"
+            "options": { "cwd": "D:/Code/C++/project1" },
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "build test_thread_pool (project)",
+            "type": "shell",
+            "command": "D:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++11", "-pedantic", "-Wshadow", "-Wall", "-Wextra", "-O2",
+                "-I", "D:/Code/C++/project/include",
+                "-I", "D:/Code/C++/project1/include",
+                "D:/Code/C++/project/tests/test_thread_pool.cpp",
+                "-o", "D:/Code/C++/project/build/test_thread_pool.exe"
             ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
-            "detail": "调试器生成的任务。"
+            "options": { "cwd": "D:/Code/C++/project" },
+            "group": "build",
+            "problemMatcher": ["$gcc"]
         }
-    ],
-    "version": "2.0.0"
+    ]
 }

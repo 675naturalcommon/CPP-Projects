@@ -34,33 +34,41 @@
 #include "free_list.h"
 #include "size_class.h"
 
-namespace mp {
+namespace mp
+{
 
-class ThreadCache {
+class ThreadCache
+{
 public:
     // 当前线程的 ThreadCache：Windows 下用 FLS 管理生命周期，POSIX 下用 thread_local。
-    static ThreadCache& Current() {
+    static ThreadCache &Current()
+    {
 #ifdef _WIN32
         const DWORD index = GetFlsIndex();
-        if (index != FLS_OUT_OF_INDEXES) {
-            void* raw = FlsGetValue(index);
-            if (raw != nullptr) {
-                return *static_cast<ThreadCache*>(raw);
+        if (index != FLS_OUT_OF_INDEXES)
+        {
+            void *raw = FlsGetValue(index);
+            if (raw != nullptr)
+            {
+                return *static_cast<ThreadCache *>(raw);
             }
-            ThreadCache* tc = new ThreadCache();
-            if (FlsSetValue(index, tc)) {
+            ThreadCache *tc = new ThreadCache();
+            if (FlsSetValue(index, tc))
+            {
                 return *tc;
             }
-            return *tc;   // 极端的 FLS 分配失败：退化，进程结束时随进程回收
+            return *tc; // 极端的 FLS 分配失败：退化，进程结束时随进程回收
         }
-        static thread_local ThreadCache* fallback = nullptr;
-        if (fallback == nullptr) {
+        static thread_local ThreadCache *fallback = nullptr;
+        if (fallback == nullptr)
+        {
             fallback = new ThreadCache();
         }
         return *fallback;
 #else
-        TlsSlot& slot = GetSlot();
-        if (slot.tc == nullptr) {
+        TlsSlot &slot = GetSlot();
+        if (slot.tc == nullptr)
+        {
             slot.tc = new ThreadCache();
         }
         return *slot.tc;
@@ -68,76 +76,88 @@ public:
     }
 
     // 分配一个对象；size 必须是 SizeClass::RoundUp 之后的大小。
-    void* Allocate(std::size_t size) {
+    void *Allocate(std::size_t size)
+    {
         assert(size > 0 && size <= MAX_BYTES);
         const std::size_t index = SizeClass::Index(size);
         assert(index < NFREELISTS);
 
-        FreeList& list = _freeLists[index];
-        if (!list.Empty()) {
-            return list.Pop();          // 快路径：无锁
+        FreeList &list = _freeLists[index];
+        if (!list.Empty())
+        {
+            return list.Pop(); // 快路径：无锁
         }
         return FetchFromCentralCache(index, SizeClass::ClassSize(index));
     }
 
     // 释放一个对象；size 同样必须是 RoundUp 之后的大小。
-    void Deallocate(void* ptr, std::size_t size) {
+    void Deallocate(void *ptr, std::size_t size)
+    {
         assert(ptr != nullptr);
         assert(size > 0 && size <= MAX_BYTES);
         const std::size_t index = SizeClass::Index(size);
         assert(index < NFREELISTS);
 
-        FreeList& list = _freeLists[index];
+        FreeList &list = _freeLists[index];
         list.Push(ptr);
-        if (list.Size() >= list.MaxSize()) {
+        if (list.Size() >= list.MaxSize())
+        {
             ListTooLong(list, SizeClass::ClassSize(index));
         }
     }
 
     // 把本线程所有私有链表清空并还给 CentralCache。
     // 由 thread_local 析构函数自动调用，也可以在测试/线程池复用前手动调用。
-    void ReleaseAll() {
-        for (std::size_t i = 0; i < NFREELISTS; ++i) {
-            FreeList& list = _freeLists[i];
-            if (list.Empty()) {
+    void ReleaseAll()
+    {
+        for (std::size_t i = 0; i < NFREELISTS; ++i)
+        {
+            FreeList &list = _freeLists[i];
+            if (list.Empty())
+            {
                 continue;
             }
-            void* start = nullptr;
-            void* end = nullptr;
+            void *start = nullptr;
+            void *end = nullptr;
             const std::size_t n = list.PopRange(start, end, list.Size());
-            if (n > 0) {
-                CentralCache::GetInstance().ReturnRange(start,
-                                                        SizeClass::ClassSize(i));
+            if (n > 0)
+            {
+                CentralCache::GetInstance().ReturnRange(start, SizeClass::ClassSize(i));
             }
         }
     }
 
 private:
     // 慢启动补货：取一批对象，返回第一个，其余挂回私有链表。
-    void* FetchFromCentralCache(std::size_t index, std::size_t size) {
-        FreeList& list = _freeLists[index];
+    void *FetchFromCentralCache(std::size_t index, std::size_t size)
+    {
+        FreeList &list = _freeLists[index];
 
         std::size_t batchNum = list.MaxSize();
         const std::size_t limit = SizeClass::NumMoveSize(size);
-        if (batchNum > limit) {
+        if (batchNum > limit)
+        {
             batchNum = limit;
         }
-        if (list.MaxSize() < limit) {
+        if (list.MaxSize() < limit)
+        {
             list.GrowMaxSize();
-            if (list.MaxSize() > limit) {
+            if (list.MaxSize() > limit)
+            {
                 list.SetMaxSize(limit);
             }
         }
 
-        void* start = nullptr;
-        void* end = nullptr;
-        const std::size_t n =
-            CentralCache::GetInstance().FetchRange(start, end, batchNum, size);
-        if (n == 0) {
+        void *start = nullptr;
+        void *end = nullptr;
+        const std::size_t n = CentralCache::GetInstance().FetchRange(start, end, batchNum, size);
+        if (n == 0)
+        {
             return nullptr;
         }
 
-        if (n > 1) {
+        if (n > 1)
+        {
             // start 返回给调用者，剩下的 [Next(start) .. end] 挂回私有链表。
             list.PushRange(FreeList::Next(start), end, n - 1);
         }
@@ -146,15 +166,18 @@ private:
 
     // 私有链表过长：批量归还一批给 CentralCache（只归还 MaxSize 个，
     // 剩下的继续留在本地，避免“刚还完又立刻补货”的抖动）。
-    void ListTooLong(FreeList& list, std::size_t size) {
+    void ListTooLong(FreeList &list, std::size_t size)
+    {
         std::size_t batchNum = list.MaxSize();
-        if (batchNum > list.Size()) {
+        if (batchNum > list.Size())
+        {
             batchNum = list.Size();
         }
-        void* start = nullptr;
-        void* end = nullptr;
+        void *start = nullptr;
+        void *end = nullptr;
         const std::size_t n = list.PopRange(start, end, batchNum);
-        if (n > 0) {
+        if (n > 0)
+        {
             CentralCache::GetInstance().ReturnRange(start, size);
         }
     }
@@ -163,26 +186,32 @@ private:
     // 线程退出回调：Windows 在 thread detach 时调用，把 ThreadCache 里的对象
     // 全部还给 CentralCache，然后 delete。FLS 回调不经过 MinGW 的 emutls，
     // 因此不会出现 thread_local 析构时存储已被提前回收的问题。
-    static VOID NTAPI OnThreadExit(PVOID p) {
-        ThreadCache* tc = static_cast<ThreadCache*>(p);
-        if (tc == nullptr) {
+    static VOID NTAPI OnThreadExit(PVOID p)
+    {
+        ThreadCache *tc = static_cast<ThreadCache *>(p);
+        if (tc == nullptr)
+        {
             return;
         }
         tc->ReleaseAll();
         delete tc;
     }
 
-    static DWORD GetFlsIndex() {
+    static DWORD GetFlsIndex()
+    {
         static const DWORD index = FlsAlloc(&ThreadCache::OnThreadExit);
         return index;
     }
 #else
     // POSIX：thread_local 析构可靠，直接用 TlsSlot 管理生命周期。
-    struct TlsSlot {
-        ThreadCache* tc;
+    struct TlsSlot
+    {
+        ThreadCache *tc;
         TlsSlot() : tc(nullptr) {}
-        ~TlsSlot() {
-            if (tc != nullptr) {
+        ~TlsSlot()
+        {
+            if (tc != nullptr)
+            {
                 tc->ReleaseAll();
                 delete tc;
                 tc = nullptr;
@@ -190,7 +219,8 @@ private:
         }
     };
 
-    static TlsSlot& GetSlot() {
+    static TlsSlot &GetSlot()
+    {
         static thread_local TlsSlot slot;
         return slot;
     }

@@ -14,7 +14,8 @@ int func2(int a, int b)
 {
     return a + b;
 }
-// int func2(int a, int b = 20)//error: default argument given for parameter 2 of 'int func2(int, int)' [-fpermissive]
+// int func2(int a, int b = 20)//error: default argument given for parameter 2 of 'int func2(int,
+// int)' [-fpermissive]
 // {
 //     return a + b;
 // }
@@ -23,7 +24,7 @@ int main()
     int ret = func(10, 20);
     cout << "ret = " << ret << endl;
 
-    int ret2 = func2(10,20);
+    int ret2 = func2(10, 20);
     cout << "ret2 = " << ret2 << endl;
     return 0;
 }

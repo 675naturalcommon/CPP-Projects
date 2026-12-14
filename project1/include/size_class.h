@@ -25,47 +25,63 @@
 
 #include "common.h"
 
-namespace mp {
+namespace mp
+{
 
-class SizeClass {
+class SizeClass
+{
 public:
     // 提前构建静态表（可选；不调用也会在首次查询时自动构建）
-    static void WarmUp() { (void)GetTables(); }
+    static void WarmUp()
+    {
+        (void)GetTables();
+    }
 
     // 请求大小 -> 实际分配大小（向上取整到对应档位）
-    static std::size_t RoundUp(std::size_t size) {
+    static std::size_t RoundUp(std::size_t size)
+    {
         if (size == 0) size = 1;
-        if (size <= 128) {
+        if (size <= 128)
+        {
             return (size + 7) & ~static_cast<std::size_t>(7);
         }
-        if (size <= 1024) {
+        if (size <= 1024)
+        {
             return (size + 15) & ~static_cast<std::size_t>(15);
         }
-        if (size <= 8192) {
+        if (size <= 8192)
+        {
             return (size + 127) & ~static_cast<std::size_t>(127);
         }
-        if (size <= 65536) {
+        if (size <= 65536)
+        {
             return (size + 1023) & ~static_cast<std::size_t>(1023);
         }
         return (size + 8191) & ~static_cast<std::size_t>(8191);
     }
 
     // 请求大小 -> 桶下标；size > MAX_BYTES 返回 NFREELISTS
-    static std::size_t Index(std::size_t size) {
+    static std::size_t Index(std::size_t size)
+    {
         if (size > MAX_BYTES) return NFREELISTS;
         return static_cast<std::size_t>(GetTables().index[size]);
     }
 
     // 桶下标 -> 对象大小；下标越界返回 0
-    static std::size_t ClassSize(std::size_t index) {
+    static std::size_t ClassSize(std::size_t index)
+    {
         if (index >= NFREELISTS) return 0;
         return static_cast<std::size_t>(GetTables().size[index]);
     }
 
-    static bool IsLarge(std::size_t size) { return size > MAX_BYTES; }
+    static bool IsLarge(std::size_t size)
+    {
+        return size > MAX_BYTES;
+    }
 
     // 一次向 CentralCache 批量搬运的对象数上限（按 64KB 目标折算并夹紧）
-    static std::size_t NumMoveSize(std::size_t size) {
+    static std::size_t NumMoveSize(std::size_t size)
+    {
         if (size == 0) size = 1;
         std::size_t n = BATCH_BYTES / size;
         if (n < 2) n = 2;
@@ -75,7 +91,8 @@ public:
 
     // 新建一个 Span 时切多少页：保证能容纳一批对象
     // 前置条件：0 < size <= MAX_BYTES（批量字节数最大 512 * 256KB = 128MB，不会溢出）
-    static std::size_t NumMovePage(std::size_t size) {
+    static std::size_t NumMovePage(std::size_t size)
+    {
         if (size == 0) size = 1;
         const std::size_t bytes = NumMoveSize(size) * size;
         const std::size_t k = (bytes + PAGE_SIZE - 1) / PAGE_SIZE;
@@ -83,48 +100,58 @@ public:
     }
 
 private:
-    struct Tables {
-        std::uint16_t index[MAX_BYTES + 1];   // size -> 桶下标（0..207）
-        std::uint32_t size[NFREELISTS];       // 桶下标 -> 对象大小
+    struct Tables
+    {
+        std::uint16_t index[MAX_BYTES + 1]; // size -> 桶下标（0..207）
+        std::uint32_t size[NFREELISTS];     // 桶下标 -> 对象大小
         Tables();
     };
 
-    static const Tables& GetTables() {
-        static const Tables tables;   // C++11 magic static：线程安全的惰性初始化
+    static const Tables &GetTables()
+    {
+        static const Tables tables; // C++11 magic static：线程安全的惰性初始化
         return tables;
     }
 
-    SizeClass();                                   // 纯静态类，禁止实例化
-    SizeClass(const SizeClass&);
-    SizeClass& operator=(const SizeClass&);
+    SizeClass(); // 纯静态类，禁止实例化
+    SizeClass(const SizeClass &);
+    SizeClass &operator=(const SizeClass &);
 };
 
-inline SizeClass::Tables::Tables() {
+inline SizeClass::Tables::Tables()
+{
     std::size_t i = 0;
 
     // 1. 每个桶的对象大小
-    for (i = 0; i < 16; ++i) {
+    for (i = 0; i < 16; ++i)
+    {
         size[i] = static_cast<std::uint32_t>(8 * (i + 1));
     }
-    for (i = 16; i < 72; ++i) {
+    for (i = 16; i < 72; ++i)
+    {
         size[i] = static_cast<std::uint32_t>(128 + 16 * (i - 15));
     }
-    for (i = 72; i < 128; ++i) {
+    for (i = 72; i < 128; ++i)
+    {
         size[i] = static_cast<std::uint32_t>(1024 + 128 * (i - 71));
     }
-    for (i = 128; i < 184; ++i) {
+    for (i = 128; i < 184; ++i)
+    {
         size[i] = static_cast<std::uint32_t>(8192 + 1024 * (i - 127));
     }
-    for (i = 184; i < NFREELISTS; ++i) {
+    for (i = 184; i < NFREELISTS; ++i)
+    {
         size[i] = static_cast<std::uint32_t>(65536 + 8192 * (i - 183));
     }
 
     // 2. 反向填充 index 表：每个桶覆盖 (上一个桶大小, 本桶大小] 的区间
-    index[0] = 0;   // 0 字节按 8 字节处理
-    for (std::size_t c = 0; c < NFREELISTS; ++c) {
+    index[0] = 0; // 0 字节按 8 字节处理
+    for (std::size_t c = 0; c < NFREELISTS; ++c)
+    {
         const std::size_t lo = (c == 0) ? 1 : static_cast<std::size_t>(size[c - 1]) + 1;
         const std::size_t hi = static_cast<std::size_t>(size[c]);
-        for (std::size_t s = lo; s <= hi; ++s) {
+        for (std::size_t s = lo; s <= hi; ++s)
+        {
             index[s] = static_cast<std::uint16_t>(c);
         }
     }

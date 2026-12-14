@@ -17,86 +17,120 @@
 #include "common.h"
 #include "free_list.h"
 
-namespace mp {
+namespace mp
+{
 
-struct Span {
-    PageID _pageId = 0;            // 起始页号
-    std::size_t _n = 0;            // 页数
+struct Span
+{
+    PageID _pageId = 0; // 起始页号
+    std::size_t _n = 0; // 页数
 
-    Span* _next = nullptr;         // SpanList 双向链表指针
-    Span* _prev = nullptr;
+    Span *_next = nullptr; // SpanList 双向链表指针
+    Span *_prev = nullptr;
 
-    FreeList _freeList;            // CentralCache：切好的小对象自由链表
-    std::size_t _useCount = 0;     // 已借出给 ThreadCache 的对象数
-    std::size_t _objSize = 0;      // 对象大小；大对象为原始请求大小
-    bool _isUse = false;           // PageCache：true 表示已分配出去
+    FreeList _freeList;        // CentralCache：切好的小对象自由链表
+    std::size_t _useCount = 0; // 已借出给 ThreadCache 的对象数
+    std::size_t _objSize = 0;  // 对象大小；大对象为原始请求大小
+    bool _isUse = false;       // PageCache：true 表示已分配出去
 
-    bool HasFree() const { return !_freeList.Empty(); }
-
-    // 该 Span 的首地址（页号左移 PAGE_SHIFT）
-    void* PageStart() const {
-        return reinterpret_cast<void*>(
-            static_cast<std::uintptr_t>(_pageId) << PAGE_SHIFT);
+    bool HasFree() const
+    {
+        return !_freeList.Empty();
     }
 
-    std::size_t Bytes() const { return _n * PAGE_SIZE; }
+    // 该 Span 的首地址（页号左移 PAGE_SHIFT）
+    void *PageStart() const
+    {
+        return reinterpret_cast<void *>(static_cast<std::uintptr_t>(_pageId) << PAGE_SHIFT);
+    }
+
+    std::size_t Bytes() const
+    {
+        return _n * PAGE_SIZE;
+    }
 };
 
 // 轻量双向链表：只保存 head/tail 指针。
 // PageCache 需要 NPAGES + 1 条这样的链表，用哨兵节点会浪费大量内存。
-struct SpanList {
+struct SpanList
+{
     SpanList() : _head(nullptr), _tail(nullptr) {}
 
-    bool Empty() const { return _head == nullptr; }
-    Span* Head() const { return _head; }
-    Span* Tail() const { return _tail; }
+    bool Empty() const
+    {
+        return _head == nullptr;
+    }
+    Span *Head() const
+    {
+        return _head;
+    }
+    Span *Tail() const
+    {
+        return _tail;
+    }
 
-    void PushFront(Span* span) {
+    void PushFront(Span *span)
+    {
         span->_prev = nullptr;
         span->_next = _head;
-        if (_head != nullptr) {
+        if (_head != nullptr)
+        {
             _head->_prev = span;
-        } else {
+        }
+        else
+        {
             _tail = span;
         }
         _head = span;
     }
 
-    void PushBack(Span* span) {
+    void PushBack(Span *span)
+    {
         span->_next = nullptr;
         span->_prev = _tail;
-        if (_tail != nullptr) {
+        if (_tail != nullptr)
+        {
             _tail->_next = span;
-        } else {
+        }
+        else
+        {
             _head = span;
         }
         _tail = span;
     }
 
-    void Erase(Span* span) {
-        if (span->_prev != nullptr) {
+    void Erase(Span *span)
+    {
+        if (span->_prev != nullptr)
+        {
             span->_prev->_next = span->_next;
-        } else {
+        }
+        else
+        {
             _head = span->_next;
         }
-        if (span->_next != nullptr) {
+        if (span->_next != nullptr)
+        {
             span->_next->_prev = span->_prev;
-        } else {
+        }
+        else
+        {
             _tail = span->_prev;
         }
         span->_prev = nullptr;
         span->_next = nullptr;
     }
 
-    Span* PopFront() {
-        Span* span = _head;
+    Span *PopFront()
+    {
+        Span *span = _head;
         if (span != nullptr) Erase(span);
         return span;
     }
 
 private:
-    Span* _head;
-    Span* _tail;
+    Span *_head;
+    Span *_tail;
 };
 
 } // namespace mp

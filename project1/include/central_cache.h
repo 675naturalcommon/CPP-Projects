@@ -29,38 +29,45 @@
 #include "size_class.h"
 #include "span.h"
 
-namespace mp {
+namespace mp
+{
 
-class CentralCache {
+class CentralCache
+{
 public:
     // 进程级单例（leaky，永不析构）。C++11 的函数内 static 初始化线程安全。
     // Bucket 是 alignas(64)，C++11 没有 over-aligned new，所以这里用一块对齐的
     // 静态存储 + placement new 构造，既满足对齐又不会触发 -Waligned-new。
-    static CentralCache& GetInstance() {
-        struct Storage {
+    static CentralCache &GetInstance()
+    {
+        struct Storage
+        {
             alignas(64) unsigned char bytes[sizeof(CentralCache)];
-            Storage() { new (bytes) CentralCache(); }
+            Storage()
+            {
+                new (bytes) CentralCache();
+            }
         };
         static Storage storage;
-        return *reinterpret_cast<CentralCache*>(storage.bytes);
+        return *reinterpret_cast<CentralCache *>(storage.bytes);
     }
 
     // 从 size 对应的桶里摘出一批对象，start..end 是已串好的区间。
     // 返回实际摘出的对象个数（可能少于 batchNum，取决于 Span 剩余量）。
     // 调用方负责把除第一个以外的对象挂回自己的私有链表。
-    std::size_t FetchRange(void*& start, void*& end,
-                           std::size_t batchNum, std::size_t size);
+    std::size_t FetchRange(void *&start, void *&end, std::size_t batchNum, std::size_t size);
 
     // 批量归还一批对象（start 开始、通过对象内嵌 next 串起来的单链表）。
     // 内部按对象反查 Span，_useCount 归零的 Span 会被摘链并还给 PageCache。
-    void ReturnRange(void* start, std::size_t size);
+    void ReturnRange(void *start, std::size_t size);
 
     // ---- 诊断接口（所有线程 join 后调用） ----
-    std::size_t SpanCount(std::size_t index);   // 某桶中 Span 数
-    std::size_t TotalSpanCount();               // 所有桶 Span 总数
+    std::size_t SpanCount(std::size_t index); // 某桶中 Span 数
+    std::size_t TotalSpanCount();             // 所有桶 Span 总数
 
 private:
-    struct alignas(64) Bucket {
+    struct alignas(64) Bucket
+    {
         SpanList _spans;
         std::mutex _mtx;
 
@@ -71,33 +78,37 @@ private:
 
     // 前置条件：调用方已持有 list 所属桶的锁。
     // 遍历 list 找一个还有空闲对象的 Span；没有就向 PageCache 要新页并切分。
-    Span* GetOneSpan(SpanList& list, std::size_t size);
+    Span *GetOneSpan(SpanList &list, std::size_t size);
 
     Bucket _buckets[NFREELISTS];
 };
 
-inline Span* CentralCache::GetOneSpan(SpanList& list, std::size_t size) {
-    for (Span* span = list.Head(); span != nullptr; span = span->_next) {
-        if (!span->_freeList.Empty()) {
+inline Span *CentralCache::GetOneSpan(SpanList &list, std::size_t size)
+{
+    for (Span *span = list.Head(); span != nullptr; span = span->_next)
+    {
+        if (!span->_freeList.Empty())
+        {
             return span;
         }
     }
 
     // 当前桶内没有可用 Span：向 PageCache 申请一批页，切成小对象。
     const std::size_t pages = SizeClass::NumMovePage(size);
-    Span* span = PageCache::GetInstance().NewSpan(pages);
+    Span *span = PageCache::GetInstance().NewSpan(pages);
     span->_objSize = size;
     span->_useCount = 0;
 
-    char* begin = static_cast<char*>(span->PageStart());
+    char *begin = static_cast<char *>(span->PageStart());
     const std::size_t bytes = span->Bytes();
-    const std::size_t count = bytes / size;   // 尾部不足一个对象的空间丢弃
+    const std::size_t count = bytes / size; // 尾部不足一个对象的空间丢弃
     assert(count >= 1);
 
     // 把 [begin, begin + count*size) 串成单链表：对象前 8 字节存 next。
-    void* first = begin;
-    void* last = begin + (count - 1) * size;
-    for (std::size_t i = 0; i + 1 < count; ++i) {
+    void *first = begin;
+    void *last = begin + (count - 1) * size;
+    for (std::size_t i = 0; i + 1 < count; ++i)
+    {
         FreeList::Next(begin + i * size) = begin + (i + 1) * size;
     }
     FreeList::Next(last) = nullptr;
@@ -109,19 +120,20 @@ inline Span* CentralCache::GetOneSpan(SpanList& list, std::size_t size) {
     return span;
 }
 
-inline std::size_t CentralCache::FetchRange(void*& start, void*& end,
-                                            std::size_t batchNum,
-                                            std::size_t size) {
+inline std::size_t CentralCache::FetchRange(void *&start, void *&end, std::size_t batchNum,
+                                            std::size_t size)
+{
     assert(size > 0 && size <= MAX_BYTES);
     const std::size_t index = SizeClass::Index(size);
     assert(index < NFREELISTS);
 
-    Bucket& bucket = _buckets[index];
+    Bucket &bucket = _buckets[index];
     std::lock_guard<std::mutex> guard(bucket._mtx);
 
-    Span* span = GetOneSpan(bucket._spans, size);
+    Span *span = GetOneSpan(bucket._spans, size);
     std::size_t n = span->_freeList.Size();
-    if (n > batchNum) {
+    if (n > batchNum)
+    {
         n = batchNum;
     }
     const std::size_t got = span->_freeList.PopRange(start, end, n);
@@ -129,25 +141,27 @@ inline std::size_t CentralCache::FetchRange(void*& start, void*& end,
     return got;
 }
 
-inline void CentralCache::ReturnRange(void* start, std::size_t size) {
-    if (start == nullptr) {
+inline void CentralCache::ReturnRange(void *start, std::size_t size)
+{
+    if (start == nullptr)
+    {
         return;
     }
     assert(size > 0 && size <= MAX_BYTES);
     const std::size_t index = SizeClass::Index(size);
     assert(index < NFREELISTS);
 
-    Bucket& bucket = _buckets[index];
+    Bucket &bucket = _buckets[index];
     std::lock_guard<std::mutex> guard(bucket._mtx);
 
-    void* cur = start;
-    while (cur != nullptr) {
+    void *cur = start;
+    while (cur != nullptr)
+    {
         // 先保存 next：Push 会覆盖对象前 8 字节。
-        void* next = FreeList::Next(cur);
+        void *next = FreeList::Next(cur);
 
-        const PageID id = static_cast<PageID>(
-            reinterpret_cast<std::uintptr_t>(cur) >> PAGE_SHIFT);
-        Span* span = PageCache::GetInstance().Lookup(id);
+        const PageID id = static_cast<PageID>(reinterpret_cast<std::uintptr_t>(cur) >> PAGE_SHIFT);
+        Span *span = PageCache::GetInstance().Lookup(id);
         assert(span != nullptr);
         assert(span->_isUse);
 
@@ -158,7 +172,8 @@ inline void CentralCache::ReturnRange(void* start, std::size_t size) {
         // 该 Span 切出的对象已全部归还：整块还给 PageCache（由它合并相邻空闲页）。
         // 同一批中来自同一 Span 的对象数一定小于等于 _useCount，
         // 因此只会在最后一个对象归还时才减到 0，不会提前释放。
-        if (span->_useCount == 0) {
+        if (span->_useCount == 0)
+        {
             bucket._spans.Erase(span);
             PageCache::GetInstance().ReleaseSpanToPageCache(span);
         }
@@ -167,20 +182,24 @@ inline void CentralCache::ReturnRange(void* start, std::size_t size) {
     }
 }
 
-inline std::size_t CentralCache::SpanCount(std::size_t index) {
+inline std::size_t CentralCache::SpanCount(std::size_t index)
+{
     assert(index < NFREELISTS);
-    Bucket& bucket = _buckets[index];
+    Bucket &bucket = _buckets[index];
     std::lock_guard<std::mutex> guard(bucket._mtx);
     std::size_t count = 0;
-    for (Span* span = bucket._spans.Head(); span != nullptr; span = span->_next) {
+    for (Span *span = bucket._spans.Head(); span != nullptr; span = span->_next)
+    {
         ++count;
     }
     return count;
 }
 
-inline std::size_t CentralCache::TotalSpanCount() {
+inline std::size_t CentralCache::TotalSpanCount()
+{
     std::size_t total = 0;
-    for (std::size_t i = 0; i < NFREELISTS; ++i) {
+    for (std::size_t i = 0; i < NFREELISTS; ++i)
+    {
         total += SpanCount(i);
     }
     return total;
